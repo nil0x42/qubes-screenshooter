@@ -16,7 +16,11 @@ sub vm_screenshot {
     my $remotepath = "~/QubesIncoming/dom0/${filename}";
 
     # strip EXIF infos from image (OPSEC)
-    system "mogrify -strip ${filepath}";
+    system("mogrify -strip ${filepath}") == 0 or do {
+        my $msg = 'Could not strip EXIF info, screenshot not sent';
+        system 'notify-send', 'Qubes Screenshot', $msg;
+        die "$msg\n";
+    };
 
     # move image to VM
     system 'qvm-move-to-vm', $vm, $filepath;

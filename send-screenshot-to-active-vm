@@ -5,6 +5,11 @@
 use strict;
 use warnings;
 
+sub fail {
+    system 'notify-send', 'Qubes Screenshot', $_[0];
+    die "$_[0]\n";
+}
+
 # - strip image's EXIF info
 # - strip window borders from image
 # - save screenshot on VM
@@ -21,6 +26,7 @@ sub vm_screenshot {
     /^_NET_ACTIVE_WINDOW: window id # (?<id>0x[0-9a-f]+), 0x0$/m
         or die "unable to get active window\n";
     $_ = `xwininfo -id "$+{id}" -stats`;
+    $? == 0 or fail 'Could not get window geometry, screenshot not sent';
     /Relative.*X:\s+(?<x>[0-9]+)/m;
     my $x = "$+{x}";
     /Relative.*Y:\s+(?<y>[0-9]+)/m;
@@ -31,10 +37,12 @@ sub vm_screenshot {
     my $h = "$+{h}";
 
     # prevent leaking VM name & border color, by stripping it
-    system "mogrify -crop ${w}x${h}+${x}+${y} ${filepath}";
+    system("mogrify -crop ${w}x${h}+${x}+${y} ${filepath}") == 0
+        or fail 'Could not strip window border, screenshot not sent';
 
     # strip EXIF infos from image (OPSEC)
-    system "mogrify -strip ${filepath}";
+    system("mogrify -strip ${filepath}") == 0
+        or fail 'Could not strip EXIF info, screenshot not sent';
 
     # move image to VM
     system 'qvm-move-to-vm', $vm, $filepath;
